@@ -1,0 +1,38 @@
+# behavops の設定。/etc/behavops/config.yaml に置く。書いてあるのは既定値で、変えないものは消してよい。
+# Slack の Webhook URL はここに書かず、/etc/behavops/secrets.env に書く。
+
+# 通知に出す名前 (空なら hostname)
+host_label: ""
+data_dir: /var/lib/behavops
+
+sources:
+  audit: true      # プロセスの起動 (Linux audit)
+  journal: true    # sshd・sudo・ユーザー管理・cron・カーネルのログ (journald)
+
+learning:
+  period: 7d         # 初めて動かしてから、普段の動きを覚えるだけの期間 (規則による検出は初日から働く)
+  forget_after: 90d  # この期間見なかった動きは忘れる
+
+detection:
+  disable: []               # 使わない規則の id (`behavops rules` で一覧)
+  extra_server_parents: []  # server-shell で見る親プロセスに足す名前。例: [java, gunicorn*]
+  auth_window: 10m          # この時間に
+  auth_failures: 5          # この回数、認証に失敗したら知らせる
+
+# 検出しない動き。書いた条件 (exe・parent・user・args・ip。* と ? が使える) が全て一致したときだけ除く。
+# args は攻撃者が合わせられるので、できるだけ exe・parent・user で絞る。
+#   - rule: tmp-exec
+#     user: alice
+#     exe: /tmp/build-*
+#     reason: ビルドの一時ファイル
+exceptions: []
+
+notify:
+  enabled: true
+  webhook_env: SLACK_WEBHOOK_URL
+  immediate: MEDIUM          # これ以上 (LOW / MEDIUM / HIGH / CRITICAL) はすぐに送る。下回るものは
+  digest_every: 1h           # この間隔でまとめて送る
+  dedupe: 1h                 # 同じ検出を送り直さない時間
+  max_messages_per_hour: 20  # 超えた分は捨てず、後でまとめて送る
+  mention: ""                # CRITICAL に付けるメンション。例: "<!here>"
+  show_args: true            # コマンドの引数を載せる (秘密らしいものは伏せるが、完全ではない)

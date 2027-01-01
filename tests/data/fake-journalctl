@@ -1,0 +1,10 @@
+#!/bin/sh
+# 試験用の journalctl。前の起動のログ old (c1) と、今回の起動のログ new (c2) がある
+line() { printf '{"__REALTIME_TIMESTAMP":"1700000000000000","__CURSOR":"%s","SYSLOG_IDENTIFIER":"sshd","_UID":"0","MESSAGE":"%s"}\n' "$1" "$2"; }
+case "$*" in
+  *--after-cursor=gone*) exit 1 ;;
+  *--follow*--after-cursor=c2*) ;;
+  *--follow*--after-cursor=*) line c2 new ;;
+  *--follow*--lines=0*) line c3 live ;;
+  *--after-cursor=c0*) line c1 old; line c2 new ;;
+esac

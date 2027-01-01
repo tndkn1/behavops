@@ -1,0 +1,55 @@
+[Unit]
+Description=behavops: ホストのログとプロセスの起動を見張り、怪しい動きを Slack に知らせる
+Documentation=https://github.com/tndkn1/behavops
+Wants=network-online.target
+After=network-online.target auditd.service systemd-journald.service
+# 起動できないときに繰り返し続けない
+StartLimitIntervalSec=1h
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/local/bin/behavops run
+Restart=on-failure
+RestartSec=30
+# 止めるときは本体だけに知らせ、残りの通知を送らせる。子の journalctl は後で止まる
+KillMode=mixed
+# Webhook の URL。root だけが読めるファイルを systemd が読んで渡す
+EnvironmentFile=/etc/behavops/secrets.env
+
+# root で動かさない。起動のたびに割り当てる専用のユーザーに、要る権限だけを足す (ADR 0003)
+DynamicUser=yes
+SupplementaryGroups=systemd-journal
+AmbientCapabilities=CAP_AUDIT_READ
+CapabilityBoundingSet=CAP_AUDIT_READ
+StateDirectory=behavops
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# Slack (inet)・journal とログ (unix)・監査イベント (netlink)
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+Nice=10
+CPUQuota=50%
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

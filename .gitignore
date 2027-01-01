@@ -1,0 +1,8 @@
+/target
+*.log
+!tests/data/*.log
+*.db
+/behavops_bin_*.cdx.json
+/behavops.cbom.cdx.json
+__pycache__/
+secrets.env

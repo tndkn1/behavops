@@ -1,0 +1,4 @@
+## behavops: 全てのプロセスの起動を記録する。
+## 他の規則が先に一致しても、behavops は key に頼らず読むので問題ない。
+-a always,exit -F arch=b64 -S execve,execveat -F key=behavops
+-a always,exit -F arch=b32 -S execve,execveat -F key=behavops
