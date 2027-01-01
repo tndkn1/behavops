@@ -240,11 +240,23 @@ fn findings_hide_secrets_and_arguments() {
 #[test]
 fn duplicates_are_suppressed_and_counted() {
     let mut q = Dedupe::new(3600);
-    let f = |ts, exe: &str| Finding { ts, ..hit("/usr/bin/x", 1000, exe, &["a"]).unwrap() };
-    assert!(q.admit(f(T, "/tmp/build-1/a")).is_some());
-    assert!(q.admit(f(T + 1, "/tmp/build-2/b")).is_none(), "同じ場所でのビルドはまとめる");
-    assert!(q.admit(f(T + 2, "/tmp/elsewhere")).is_some());
-    assert_eq!(q.admit(f(T + 3600, "/tmp/build-3/a")).unwrap().suppressed, 1);
+    let f = |ts, uid, exe: &str| Finding { ts, ..hit("/usr/bin/x", uid, exe, &["a"]).unwrap() };
+    assert!(q.admit(f(T, 1000, "/tmp/build-1/a")).is_some());
+    // mktemp の名前は英字も変わる。テストやビルドのたびに知らせない
+    assert!(q.admit(f(T + 1, 1000, "/tmp/tmpk0nn3nhj.d/syft")).is_none());
+    assert!(q.admit(f(T + 2, 1000, "/tmp/tmpehjebakq/syft")).is_none());
+    assert!(q.admit(f(T + 3, 1000, "/dev/shm/a")).is_some(), "別の一時ディレクトリは別に知らせる");
+    assert!(q.admit(f(T + 4, 1001, "/tmp/a")).is_some(), "別のユーザーは別に知らせる");
+    assert_eq!(q.admit(f(T + 3600, 1000, "/tmp/c")).unwrap().suppressed, 2);
+}
+
+#[test]
+fn service_user_programs_in_tmp_are_reported_separately() {
+    let mut q = Dedupe::new(3600);
+    let f = |exe: &str| hit("/usr/bin/x", 33, exe, &["a"]).unwrap();
+    assert!(q.admit(f("/tmp/first")).is_some());
+    assert!(q.admit(f("/tmp/second")).is_some());
+    assert!(q.admit(f("/tmp/second")).is_none());
 }
 
 #[test]

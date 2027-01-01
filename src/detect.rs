@@ -266,16 +266,20 @@ fn sets_setuid(mode: &str) -> bool {
     })
 }
 
-/// 重複とみなす範囲。一時ディレクトリでのビルドは違う名前のものを次々に動かすので、すぐ下のディレクトリまでで見る
-fn dedupe_target(id: &str, e: &Exec) -> String {
+/// 重複とみなす範囲。一時ディレクトリでのテストやビルドは、ランダムな名前のものを次々に動かす。重大度が上がるもの
+/// (サービス用のユーザー) でなければ、どの一時ディレクトリかまでで見る (ADR 0008)
+fn dedupe_target(id: &str, severity: Severity, e: &Exec) -> String {
     if id != "tmp-exec" {
         return normalize(&e.exe);
     }
-    let in_tmp = |p: &&str| TMP_DIRS.iter().any(|d| p.starts_with(d));
-    let path = std::iter::once(e.exe.as_str()).chain(e.argv.iter().map(String::as_str)).find(in_tmp).unwrap_or(&e.exe);
-    let dir = TMP_DIRS.iter().find(|d| path.starts_with(*d)).copied().unwrap_or_default();
-    let top = path[dir.len()..].split('/').next().unwrap_or_default();
-    format!("{dir}{}", normalize(top))
+    let dir_of = |p: &str| TMP_DIRS.iter().find(|d| p.starts_with(**d)).copied();
+    let hit =
+        std::iter::once(e.exe.as_str()).chain(e.argv.iter().map(String::as_str)).find_map(|p| Some((p, dir_of(p)?)));
+    match hit {
+        Some((path, _)) if severity > rule_of(id).severity => normalize(path),
+        Some((_, dir)) => dir.to_string(),
+        None => normalize(&e.exe),
+    }
 }
 
 /// IPv6 は /64 までで同じ接続元とみなす (端末が下位を変えるため)
@@ -379,7 +383,7 @@ impl Detector {
             title: rule_of(id).title,
             ts: e.ts,
             fields,
-            key: format!("{id}|{user}|{}|{}", normalize(&pcomm), dedupe_target(id, e)),
+            key: format!("{id}|{user}|{}|{}", normalize(&pcomm), dedupe_target(id, severity, e)),
             suppressed: 0,
         })
     }
