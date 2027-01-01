@@ -1,0 +1,10 @@
+# gitleaks の既定の規則に、試験用の架空の値だけを除く条件を足す
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "伏せ字の試験に使う架空の値 (HUNTER2)"
+condition = "AND"
+regexTarget = "line"
+regexes = ['''HUNTER2''']
+paths = ['''^src/util\.rs$''', '''^tests/rules\.rs$''']
