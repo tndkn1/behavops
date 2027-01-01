@@ -189,9 +189,11 @@ impl Sender {
     }
 }
 
-fn log_finding(f: &Finding) {
+/// ログに残す 1 行。通知を抑えたものも、印を付けて残す
+fn log_line(f: &Finding, suppressed: bool) -> String {
     let fields: Vec<String> = f.fields.iter().map(|(k, v)| format!("{k}={v:?}")).collect();
-    log::warn!("検出 {} {} {} {}", f.severity.name(), f.rule, f.title, fields.join(" "));
+    let mark = if suppressed { " (重複のため通知しない)" } else { "" };
+    format!("検出{mark} {} {} {} {}", f.severity.name(), f.rule, f.title, fields.join(" "))
 }
 
 fn spawn_audit(tx: SyncSender<Event>) -> Result<()> {
@@ -371,9 +373,15 @@ pub fn run(cfg: &Config, dry_run: bool) -> Result<()> {
             }
             None => None,
         };
-        if let Some(f) = found.and_then(|f| dedupe.admit(f)) {
-            log_finding(&f);
-            queue.add(f, t);
+        if let Some(f) = found {
+            let (seen, admitted) = (log_line(&f, true), dedupe.admit(f));
+            match admitted {
+                Some(f) => {
+                    log::warn!("{}", log_line(&f, false));
+                    queue.add(f, t);
+                }
+                None => log::info!("{seen}"),
+            }
         }
 
         if !self_checked && (self_seen || t - started >= SELF_CHECK) {
@@ -506,6 +514,13 @@ mod tests {
         assert!(q.take(105, false).unwrap().contains("HIGH"));
         assert!(q.take(200, false).is_none());
         assert!(q.take(3700, false).unwrap().contains("LOW"));
+    }
+
+    #[test]
+    fn suppressed_findings_are_still_logged() {
+        let f = Finding { fields: vec![("実行", "/tmp/a".into())], ..f(Severity::Medium) };
+        assert_eq!(log_line(&f, false), "検出 MEDIUM tmp-exec 題 実行=\"/tmp/a\"");
+        assert_eq!(log_line(&f, true), "検出 (重複のため通知しない) MEDIUM tmp-exec 題 実行=\"/tmp/a\"");
     }
 
     #[test]
