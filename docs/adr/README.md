@@ -23,3 +23,4 @@
 | [0004](0004-journalctl-with-trusted-fields.md) | ログは journalctl で読み、送り手を journald の項目で確かめる | 採用 |
 | [0005](0005-sbom-and-cbom.md) | SBOM と CBOM を CI で作る | 採用 |
 | [0006](0006-notification-policy.md) | 通知はまとめて抑え、秘密を伏せ、本番と試験の印を 1 か所で付ける | 採用 |
+| [0007](0007-public-release.md) | 一般に公開し、初めの版はソースだけを配る | 採用 |
